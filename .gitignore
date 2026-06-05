@@ -1,0 +1,11 @@
+# Configuración con datos sensibles
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Backups generados
+*.tar.gz
+*.zip
