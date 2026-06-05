@@ -2,20 +2,24 @@
 
 Bot de gestión para servidores dedicados de **Project Zomboid**, escrito en Python. Envía notificaciones automáticas a Discord, permite administrar el servidor desde canales de texto y se integra con **AMP (CubeCoders)** para leer horarios de reinicio y gestionar el ciclo de vida del servidor.
 
-> Inspirado en [PZServerDiscordBot](https://github.com/egebilecen/PZServerDiscordBot) de egebilecen, reescrito en Python para servidores Linux.
+> Inspirado en [PZServerDiscordBot](https://github.com/egebilecen/PZServerDiscordBot) de egebilecen, reescrito en Python para servidores Linux con soporte nativo para B42.
 
 ---
 
 ## Características
 
-- **Notificaciones automáticas** — arranque, apagado, jugadores conectados/desconectados y avisos de reinicio en el juego y en Discord.
-- **Integración con AMP** — lee los horarios de reinicio configurados en AMP y los muestra en `!status`. Detecta si el servidor cae en horario activo y lo relanza automáticamente.
+- **Notificaciones automáticas** — arranque, apagado, jugadores conectados/desconectados, avisos de reinicio en el juego y en Discord.
+- **Avisos automáticos de reinicio** — monitoriza los horarios de AMP y envía avisos a 60, 30, 15, 5 y 1 minuto tanto en Discord como en el juego via RCON.
+- **Integración con AMP** — lee los horarios configurados en AMP y los muestra en `!status`. Soporta triggers con `except [día]` y zona horaria local.
 - **Detector de actualizaciones de mods** — consulta Steam Workshop periódicamente y avisa (y reinicia) cuando hay actualizaciones disponibles.
 - **Perk Parser** — lee los logs de PZ para consultar las habilidades de cualquier jugador en su último login.
 - **Gestión de mods desde Discord** — añade o elimina mods del `servertest.ini` sin tocar el servidor manualmente.
 - **Backups automáticos** — comprime el directorio de saves en `.tar.gz` con retención configurable (por defecto 7 días).
+- **Kick y ban interactivos** — menús desplegables con jugadores conectados e historial, modales para motivo e IP.
+- **Unban interactivo** — lee el historial completo de `admin.txt` para mostrar la lista de baneados activos.
+- **Sin webhook** — todas las notificaciones van directamente a los canales configurados via el bot.
 - **Tres canales separados** — general (usuarios), admin (moderadores/admins) y logs (notificaciones automáticas).
-- **45 comandos** organizados por permisos.
+- **55 comandos** verificados contra el RCON de B42.
 
 ---
 
@@ -35,7 +39,7 @@ Bot de gestión para servidores dedicados de **Project Zomboid**, escrito en Pyt
 ## Requisitos
 
 - Python 3.12 o superior
-- AMP (CubeCoders) con la instancia de PZ en HTTP (puerto configurable, típicamente 8085)
+- AMP (CubeCoders) con la instancia de PZ (puerto HTTP interno configurable, típicamente 8085)
 - RCON habilitado en el `servertest.ini`
 - Un bot de Discord con `Message Content Intent` activado
 
@@ -109,51 +113,40 @@ sudo journalctl -u pzbot -f
 
 ## Configuración (.env)
 
-Copia `.env.example` como `.env` y rellena los valores:
+Copia `.env.example` como `.env` y rellena los valores.
 
-```env
-# ── Discord ───────────────────────────────
-DISCORD_TOKEN=token_del_bot
+| Variable | Descripción |
+|---|---|
+| `DISCORD_TOKEN` | Token del bot de Discord |
+| `CHANNEL_GENERAL` | ID canal general (comandos públicos) |
+| `CHANNEL_ADMIN` | ID canal admin (comandos de gestión) |
+| `CHANNEL_LOGS` | ID canal logs (notificaciones automáticas) |
+| `RCON_HOST` | IP del servidor RCON (normalmente 127.0.0.1) |
+| `RCON_PORT` | Puerto RCON (por defecto 27015) |
+| `RCON_PASSWORD` | Contraseña RCON del servertest.ini |
+| `AMP_INSTANCE_URL` | URL directa a la instancia PZ (ej: http://localhost:8085) |
+| `AMP_USER` | Usuario AMP del bot (sin 2FA) |
+| `AMP_PASSWORD` | Contraseña del usuario AMP |
+| `AMP_TIMEZONE` | Zona horaria del servidor (ej: Europe/Madrid) |
+| `LOG_PATH` | Ruta a la carpeta de logs de PZ |
+| `SERVER_NAME` | Nombre visible en los mensajes de Discord |
+| `SERVER_ADDRESS` | IP:Puerto del servidor (solo informativo) |
+| `COMMAND_PREFIX` | Prefijo de comandos (por defecto !) |
+| `SERVER_INI_PATH` | Ruta al servertest.ini (para gestión de mods) |
+| `BACKUP_SRC_PATH` | Carpeta a comprimir en los backups |
+| `BACKUP_DST_PATH` | Carpeta donde guardar los backups |
+| `BACKUP_RETENTION_DAYS` | Días de retención de backups (por defecto 7) |
+| `MOD_CHECK_INTERVAL` | Minutos entre comprobaciones de mods (por defecto 30) |
+| `MOD_UPDATE_RESTART_DELAY` | Minutos de aviso antes del reinicio por update (por defecto 30) |
+| `PERK_CACHE_DURATION` | Minutos de caché de perks (por defecto 30) |
+| `ADMIN_ROLES` | Roles con acceso total (separados por coma) |
+| `MOD_ROLES` | Roles con acceso a gestión (separados por coma) |
 
-# IDs de los tres canales (clic derecho → Copiar ID en Discord con Modo Desarrollador)
-CHANNEL_GENERAL=ID_CANAL_GENERAL
-CHANNEL_ADMIN=ID_CANAL_ADMIN
-CHANNEL_LOGS=ID_CANAL_LOGS
+> Para obtener el ID de un canal: activa el **Modo Desarrollador** en Discord (Ajustes → Avanzado), clic derecho sobre el canal → **Copiar ID del canal**.
 
-# ── RCON ──────────────────────────────────
-RCON_HOST=127.0.0.1
-RCON_PORT=27015
-RCON_PASSWORD=password_rcon
+> La ruta de logs en AMP suele ser: `/home/amp/.ampdata/instances/INSTANCIA/project-zomboid/STEAMID/Zomboid/Logs`
 
-# ── AMP ───────────────────────────────────
-AMP_INSTANCE_URL=http://localhost:8085
-AMP_USER=usuario_bot_amp
-AMP_PASSWORD=password_amp
-AMP_TIMEZONE=Europe/Madrid
-
-# ── Servidor ──────────────────────────────
-LOG_PATH=/ruta/a/Zomboid/Logs
-SERVER_NAME=Mi Servidor PZ
-SERVER_ADDRESS=mi-servidor.ddns.net:16261
-COMMAND_PREFIX=!
-SERVER_INI_PATH=/ruta/a/Zomboid/Server/servertest.ini
-
-# ── Backups ───────────────────────────────
-BACKUP_SRC_PATH=/ruta/a/Zomboid/Saves
-BACKUP_DST_PATH=/ruta/a/backups/pz
-BACKUP_RETENTION_DAYS=7
-
-# ── Mods ──────────────────────────────────
-MOD_CHECK_INTERVAL=30
-MOD_UPDATE_RESTART_DELAY=10
-
-# ── Perks ─────────────────────────────────
-PERK_CACHE_DURATION=30
-```
-
-> Para obtener el ID de un canal: activa el **Modo Desarrollador** en Discord (Ajustes → Avanzado), luego clic derecho sobre el canal → **Copiar ID del canal**.
-
-> La ruta de AMP en Linux suele ser: `/home/amp/.ampdata/instances/NOMBRE_INSTANCIA/project-zomboid/STEAM_ID/Zomboid/`
+> Para encontrar el puerto HTTP interno de la instancia PZ: llama a `GET /API/ADSModule/GetInstances` en la API de AMP y busca el campo `Port` de tu instancia.
 
 ---
 
@@ -163,10 +156,9 @@ PERK_CACHE_DURATION=30
 
 | Comando | Descripción |
 |---|---|
-| `!status` | Estado del servidor, jugadores conectados, uptime y próximo reinicio |
+| `!status` | Estado del servidor, jugadores, uptime y próximo reinicio/inicio |
 | `!jugadores` | Lista de jugadores conectados |
 | `!reinicios` | Horario completo del servidor según AMP |
-| `!game_date` | Fecha actual dentro del juego |
 | `!bot_info` | Información sobre el bot y comandos disponibles |
 
 ### 🔧 Canal Admin — roles Admin y Moderator
@@ -176,12 +168,18 @@ PERK_CACHE_DURATION=30
 | `!reiniciar [min]` | Programa un reinicio con avisos progresivos (por defecto 10 min) |
 | `!abort_restart` | Cancela el reinicio en curso |
 | `!broadcast <mensaje>` | Envía un mensaje a todos los jugadores |
-| `!kick <usuario> [motivo]` | Expulsa a un jugador |
+| `!kick` | Expulsa a un jugador (menú interactivo + modal de motivo) |
 | `!teleport <origen> <destino>` | Teleporta un jugador a otro |
 | `!chopper` | Activa el evento del helicóptero |
+| `!gunshot` | Sonido de disparo en jugador aleatorio |
+| `!lightning <usuario>` | Lanza un rayo sobre un jugador |
 | `!rain start\|stop` | Inicia o para la lluvia |
+| `!alarm` | Activa alarma en la posición del admin |
 | `!save` | Guarda el mundo |
-| `!perks <usuario>` | Muestra las habilidades del jugador en su último login |
+| `!list` | Lista jugadores conectados via RCON |
+| `!createhorde <cantidad> <usuario>` | Crea una horda cerca de un jugador |
+| `!addtosafehouse <titulo> <usuario>` | Añade un jugador a una casa segura |
+| `!perks <usuario>` | Habilidades del jugador en su último login |
 | `!reset_perk_cache` | Limpia la caché de perks |
 | `!mods` | Lista los mods activos en el servidor |
 | `!get_ram_cpu` | Uso de CPU, RAM y disco de la máquina |
@@ -198,26 +196,31 @@ PERK_CACHE_DURATION=30
 | Comando | Descripción |
 |---|---|
 | `!rcon <comando>` | Ejecuta un comando RCON directo en el servidor |
-| `!add_mod <workshop_id> <mod_id>` | Añade un mod al servidor (edita el servertest.ini) |
-| `!remove_mod <workshop_id>` | Elimina un mod del servidor |
-| `!backup` | Crea un backup comprimido (.tar.gz) del servidor |
-| `!ban <usuario> [motivo]` | Banea a un jugador |
-| `!unban <usuario>` | Desbanea a un jugador |
+| `!ban` | Banea a un jugador (menú interactivo + modal de motivo e IP) |
+| `!unban` | Desbanea a un jugador (lista de baneados activos) |
 | `!ban_steamid <steamid>` | Banea por Steam ID |
 | `!unban_steamid <steamid>` | Desbanea por Steam ID |
-| `!makeadmin <usuario>` | Da permisos de admin en el juego |
-| `!removeadmin <usuario>` | Quita permisos de admin en el juego |
-| `!godmode <usuario>` | Activa/desactiva modo dios |
-| `!invisible <usuario>` | Activa/desactiva invisibilidad para zombis |
-| `!noclip <usuario>` | Activa/desactiva atravesar objetos sólidos |
+| `!addsteamid <steamid>` | Añade un SteamID a la lista de permitidos |
+| `!removesteamid <steamid>` | Elimina un SteamID de la lista de permitidos |
+| `!add_mod <workshop_id> <mod_id>` | Añade un mod al servidor |
+| `!remove_mod <workshop_id>` | Elimina un mod del servidor |
+| `!backup` | Crea un backup comprimido (.tar.gz) con retención automática |
+| `!godmode <usuario>` | Activa modo dios |
+| `!ungodmode <usuario>` | Desactiva modo dios |
+| `!invisible <usuario>` | Activa invisibilidad para zombis |
+| `!uninvisible <usuario>` | Desactiva invisibilidad |
+| `!noclip <usuario>` | Activa atravesar objetos sólidos |
+| `!unnoclip <usuario>` | Desactiva noclip |
 | `!add_user <usuario> <password>` | Añade un usuario a la whitelist con contraseña |
-| `!add_to_whitelist <usuario>` | Añade un usuario conectado a la whitelist |
 | `!remove_from_whitelist <usuario>` | Elimina un usuario de la whitelist |
 | `!additem <usuario> <item> [cantidad]` | Da un item a un jugador |
 | `!addxp <usuario> <perk> <xp>` | Añade XP a un perk |
-| `!show_options` | Muestra las opciones actuales del servidor |
+| `!addkey <usuario> <keyId> [nombre]` | Da una llave a un jugador |
+| `!addvehicle <usuario> <Base.Vehiculo>` | Spawna un vehículo para un jugador |
+| `!removezombies` | Elimina todos los zombis del servidor |
 | `!reload_options` | Recarga las opciones del servidor |
 | `!change_option <opcion> <valor>` | Cambia una opción del servidor en caliente |
+| `!reloadalllua` | Recarga todos los scripts Lua del servidor |
 
 ### 📋 Canal Logs — solo notificaciones automáticas
 
@@ -225,14 +228,16 @@ PERK_CACHE_DURATION=30
 |---|---|
 | 🟢 Servidor Online | Al detectar arranque en los logs |
 | 🔴 Servidor Offline | Al detectar apagado en los logs |
-| 📥 Jugador conectado | Al entrar un jugador |
+| 📥 Jugador conectado | Al entrar un jugador (connections.txt B42) |
 | 📤 Jugador desconectado | Al salir un jugador |
-| 🔄 Reinicio programado | Al iniciar un reinicio con avisos |
-| ⚠️ Aviso de reinicio | A los 60, 30, 15, 5 y 1 min antes del reinicio |
+| 🔄 Reinicio programado | Al usar `!reiniciar` |
+| ⚠️ Avisos de reinicio | Automáticos a 60, 30, 15, 5 y 1 min (AMP y `!reiniciar`) |
+| 🚫 Reinicio cancelado | Al usar `!abort_restart` |
 | 🧩 Mod actualizado | Cuando Steam Workshop detecta una actualización |
-| 💾 Backup completado | Tras ejecutar `!backup` |
-| 🥾 Auto-start activado | Cuando el servidor cae en horario activo |
-| ❌ Error de auto-start | Si AMP no responde al intentar arrancar |
+| 💾 Backup completado | Tras usar `!backup` |
+| 👢 Jugador expulsado | Tras usar `!kick` |
+| 🔨 Jugador baneado | Tras usar `!ban` |
+| ✅ Jugador desbaneado | Tras usar `!unban` |
 
 ---
 
@@ -249,10 +254,21 @@ PERK_CACHE_DURATION=30
 
 ## Roles de Discord requeridos
 
-El bot usa los siguientes nombres de roles (sensible a mayúsculas/minúsculas):
+Los nombres de roles se configuran en el `.env` (variables `ADMIN_ROLES` y `MOD_ROLES`). Por defecto:
 
-- `Admin` o `admin` → acceso completo a todos los comandos
-- `Moderator` o `moderator` → acceso a comandos de gestión (kick, reiniciar, perks...)
+- `Admin`, `admin`, `Administrador` → acceso completo
+- `Moderator`, `moderator` → acceso a comandos de gestión
+
+Cualquier usuario con acceso al **canal admin** puede ejecutar comandos sin verificación de roles adicional, ya que se asume que el control de acceso al canal lo gestiona Discord directamente.
+
+---
+
+## Notas sobre B42
+
+- Las conexiones/desconexiones se leen del archivo `connections.txt` (formato específico de B42).
+- Los bans activos se calculan leyendo el historial completo de archivos `admin.txt` de todos los días.
+- Los avisos de reinicio automáticos funcionan monitorizando los horarios de AMP cada minuto.
+- Comandos no disponibles en B42 via RCON: `grantadmin`, `removeadmin`, `showoptions`, `addusertowhitelist`.
 
 ---
 
