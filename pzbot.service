@@ -1,0 +1,16 @@
+[Unit]
+Description=PZBot - Project Zomboid Discord Bot
+After=network.target
+
+[Service]
+Type=simple
+User=amp
+WorkingDirectory=/opt/pzbot
+ExecStart=/usr/bin/python3 /opt/pzbot/pzbot.py
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
